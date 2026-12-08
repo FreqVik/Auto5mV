@@ -22,7 +22,7 @@ class Strat1:
         d.loc[
             (d["SUPERT_DIR"] == 1)
             & (d["VOL_MA"] < d["volume"])
-            & (d["volume"] <= 3 * d["VOL_MA"])
+            & (d["volume"] <= 3 * d["VOL_MA"]),
             #& (d["HVI"] > 99.9)
             #& (d["HVI"] < 400),
             "signal",
@@ -35,7 +35,7 @@ class Strat1:
         d.loc[
             (d["SUPERT_DIR"] == -1)
             & (d["VOL_MA"] < d["volume"])
-            & (d["volume"] <= 3 * d["VOL_MA"])
+            & (d["volume"] <= 3 * d["VOL_MA"]),
             #& (d["HVI"] > 99.9)
 	        #& (d["HVI"] < 400),
             #& (d["VOL_MA"] < d["volume"]),
