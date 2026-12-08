@@ -87,6 +87,23 @@ def authorized(fn):
                 )
             return
         try:
+            api = ctx.bot_data.get("api")
+            selected_id = api.selected_portfolio_id if api else None
+            if selected_id is not None:
+                portfolios = await api.portfolios()
+                if not any(str(p["id"]) == selected_id for p in portfolios):
+                    api.clear_selection()
+                    if not portfolios:
+                        return await reply(
+                            update,
+                            "Your selected portfolio no longer exists. No portfolios are available; create one first.",
+                        )
+                    text, kb = portfolio_picker(portfolios)
+                    return await reply(
+                        update,
+                        "Your selected portfolio no longer exists. Choose an available portfolio:\n\n" + text,
+                        kb,
+                    )
             await fn(update, ctx)
         except ApiError as e:
             await reply(update, f"❌ {esc(e)}", nav())
@@ -355,8 +372,20 @@ async def on_button(update: Update, ctx: Ctx) -> None:
         return await show_portfolios(update, ctx, int(data[7:]))
     if data.startswith("pf:"):
         portfolio_id = data[3:]
-        await _api(ctx).start_engine(portfolio_id)
-        _api(ctx).select_portfolio(portfolio_id)
+        api = _api(ctx)
+        portfolios = await api.portfolios()
+        if not any(str(p["id"]) == portfolio_id for p in portfolios):
+            api.clear_selection()
+            if not portfolios:
+                return await reply(update, "That portfolio no longer exists. No portfolios are available.")
+            text, kb = portfolio_picker(portfolios)
+            return await reply(
+                update,
+                "That portfolio no longer exists. Choose an available portfolio:\n\n" + text,
+                kb,
+            )
+        await api.start_engine(portfolio_id)
+        api.select_portfolio(portfolio_id)
         return await reply(
             update,
             f"<b>Trading engine started</b>\nPortfolio: <code>{esc(portfolio_id)}</code>\n\n"
