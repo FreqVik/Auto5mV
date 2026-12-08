@@ -1,0 +1,27 @@
+# Virtual environments
+env/
+venv/
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Environment variables
+.env
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+
+# Data
+*.csv
+*.parquet
+*.pkl
+
+#DB files
+*.db
+auto.db
