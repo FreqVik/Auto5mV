@@ -21,9 +21,6 @@ class Api:
     def select_portfolio(self, portfolio_id: str) -> None:
         self._portfolio_id = portfolio_id
 
-    def clear_selection(self) -> None:
-        self._portfolio_id = None
-
     async def aclose(self) -> None:
         await self._client.aclose()
 

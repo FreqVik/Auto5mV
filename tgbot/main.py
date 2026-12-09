@@ -8,11 +8,13 @@ import asyncio
 import logging
 
 from telegram import BotCommand, Update
+from telegram.error import TelegramError
 from telegram.ext import Application, CallbackQueryHandler, CommandHandler
 
 from tgbot import handlers
 from tgbot.api import Api
 from tgbot.config import BotConfig
+from tgbot.handlers import send_portfolio_picker
 from tgbot.listener import listen_trades
 
 logger = logging.getLogger("tgbot")
@@ -27,13 +29,17 @@ async def post_init(app: Application) -> None:
         BotCommand("open", "Open trades with live PnL"),
         BotCommand("stats", "Win rate, PnL, R"),
         BotCommand("wallet", "Wallet balance"),
-        BotCommand("portfolio", "Select the trading portfolio"),
         BotCommand("recent", "Last closed trades"),
         BotCommand("setbalance", "Set wallet balance, e.g. /setbalance 1000"),
         BotCommand("id", "Show your Telegram id"),
     ])
 
     if cfg.allowed_ids:
+        for chat_id in cfg.allowed_ids:
+            try:
+                await send_portfolio_picker(app, chat_id)
+            except TelegramError:
+                logger.exception("Could not send startup portfolio prompt to %s", chat_id)
         app.bot_data["listener"] = asyncio.create_task(listen_trades(app), name="trades-listener")
     else:
         logger.warning(
@@ -67,7 +73,6 @@ def build_app(cfg: BotConfig) -> Application:
     app.bot_data["cfg"] = cfg
 
     app.add_handler(CommandHandler(["start", "menu"], handlers.cmd_menu))
-    app.add_handler(CommandHandler("portfolio", handlers.cmd_portfolio))
     app.add_handler(CommandHandler("open", handlers.cmd_open))
     app.add_handler(CommandHandler("stats", handlers.cmd_stats))
     app.add_handler(CommandHandler("wallet", handlers.cmd_wallet))

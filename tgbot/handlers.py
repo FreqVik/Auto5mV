@@ -23,7 +23,6 @@ from tgbot.format import (
     fmt_wallet,
     money,
     num,
-    portfolio_label,
     px,
 )
 
@@ -87,23 +86,6 @@ def authorized(fn):
                 )
             return
         try:
-            api = ctx.bot_data.get("api")
-            selected_id = api.selected_portfolio_id if api else None
-            if selected_id is not None:
-                portfolios = await api.portfolios()
-                if not any(str(p["id"]) == selected_id for p in portfolios):
-                    api.clear_selection()
-                    if not portfolios:
-                        return await reply(
-                            update,
-                            "Your selected portfolio no longer exists. No portfolios are available; create one first.",
-                        )
-                    text, kb = portfolio_picker(portfolios)
-                    return await reply(
-                        update,
-                        "Your selected portfolio no longer exists. Choose an available portfolio:\n\n" + text,
-                        kb,
-                    )
             await fn(update, ctx)
         except ApiError as e:
             await reply(update, f"❌ {esc(e)}", nav())
@@ -115,14 +97,30 @@ def _api(ctx: Ctx) -> Api:
 
 
 # --------------------------------------------------------------------
-# portfolio picker
+# read-only views
 # --------------------------------------------------------------------
 
-def portfolio_picker(portfolios: list[dict], offset: int = 0, intro: str | None = None):
-    """Message text + keyboard listing portfolios by name and balance (10 per page)."""
+async def show_menu(update: Update, ctx: Ctx) -> None:
+    if _api(ctx).selected_portfolio_id is None:
+        return await show_portfolios(update, ctx)
+    await reply(update, "<b>Paper trading</b>\nChoose an action:", main_menu())
+
+
+async def show_portfolios(
+    update: Update,
+    ctx: Ctx,
+    offset: int = 0,
+) -> None:
+    portfolios = await _api(ctx).portfolios()
+    if not portfolios:
+        return await reply(
+            update,
+            "No portfolios are available. Create a portfolio first, then choose it here.",
+        )
+
     page_size = 10
     page = portfolios[offset:offset + page_size]
-    rows = [[btn(portfolio_label(p), f"pf:{p['id']}")] for p in page]
+    rows = [[btn(item["id"], f"pf:{item['id']}")] for item in page]
     navigation = []
     if offset > 0:
         navigation.append(btn("⬅ Previous", f"pfpage:{max(0, offset - page_size)}"))
@@ -132,45 +130,45 @@ def portfolio_picker(portfolios: list[dict], offset: int = 0, intro: str | None 
         rows.append(navigation)
 
     end = min(offset + page_size, len(portfolios))
-    text = (intro + "\n\n" if intro else "") + (
-        f"<b>Which portfolio do you want to trade with?</b> ({offset + 1}–{end} of {len(portfolios)})\n"
-        "Tap one to start the engine."
+    text = (
+        f"<b>Select a portfolio</b> ({offset + 1}–{end} of {len(portfolios)}):\n"
+        "Choose its ID below. The trading engine will start for that portfolio."
     )
-    return text, InlineKeyboardMarkup(rows)
+    await reply(update, text, InlineKeyboardMarkup(rows))
 
 
-async def show_portfolios(update: Update, ctx: Ctx, offset: int = 0) -> None:
-    portfolios = await _api(ctx).portfolios()
-    if not portfolios:
-        return await reply(update, "No portfolios are available. Create one first, then choose it here.")
-    text, kb = portfolio_picker(portfolios, offset)
-    await reply(update, text, kb)
-
-
-async def send_portfolio_picker(app, chat_id: int, intro: str | None = None) -> None:
-    """Send the portfolio prompt as a new message (bot start, or engine idle)."""
+async def send_portfolio_picker(app, chat_id: int) -> None:
+    """Send the initial portfolio prompt when the bot starts."""
     api: Api = app.bot_data["api"]
     try:
         portfolios = await api.portfolios()
     except ApiError as e:
         logger.error("Could not load portfolios for Telegram chat %s: %s", chat_id, e)
-        await app.bot.send_message(chat_id, f"❌ Could not load portfolios: {esc(e)}", parse_mode=ParseMode.HTML)
+        await app.bot.send_message(
+            chat_id,
+            f"❌ Could not load portfolios: {esc(e)}",
+            parse_mode=ParseMode.HTML,
+        )
         return
+
     if not portfolios:
-        await app.bot.send_message(chat_id, "No portfolios are available. Create one first, then send /start.")
+        await app.bot.send_message(
+            chat_id,
+            "No portfolios are available. Create a portfolio first, then send /start.",
+        )
         return
-    text, kb = portfolio_picker(portfolios, 0, intro)
-    await app.bot.send_message(chat_id, text, parse_mode=ParseMode.HTML, reply_markup=kb)
 
-
-# --------------------------------------------------------------------
-# read-only views
-# --------------------------------------------------------------------
-
-async def show_menu(update: Update, ctx: Ctx) -> None:
-    if _api(ctx).selected_portfolio_id is None:
-        return await show_portfolios(update, ctx)
-    await reply(update, "<b>Paper trading</b>\nChoose an action:", main_menu())
+    page_size = 10
+    rows = [[btn(item["id"], f"pf:{item['id']}")] for item in portfolios[:page_size]]
+    if len(portfolios) > page_size:
+        rows.append([btn("Next ➡", f"pfpage:{page_size}")])
+    await app.bot.send_message(
+        chat_id,
+        f"<b>Select a portfolio</b> (1–{min(page_size, len(portfolios))} of {len(portfolios)}):\n"
+        "Choose its ID below. The trading engine will start for that portfolio.",
+        parse_mode=ParseMode.HTML,
+        reply_markup=InlineKeyboardMarkup(rows),
+    )
 
 
 async def view_open(update: Update, ctx: Ctx) -> None:
@@ -311,6 +309,10 @@ async def do_setbalance(update: Update, ctx: Ctx, raw: str) -> None:
 
 
 # --------------------------------------------------------------------
+# entry points
+# --------------------------------------------------------------------
+
+# --------------------------------------------------------------------
 # clear the trades table (refused while a trade is open)
 # --------------------------------------------------------------------
 
@@ -337,10 +339,6 @@ async def do_clear(update: Update, ctx: Ctx) -> None:
     res = await api.clear_trades()
     await reply(update, f"🗑 Deleted {res['deleted']} trade row(s).", nav("stats"))
 
-
-# --------------------------------------------------------------------
-# entry points
-# --------------------------------------------------------------------
 
 async def cmd_id(update: Update, ctx: Ctx) -> None:
     """Open to everyone: tells you the id to put in TELEGRAM_ALLOWED_IDS."""
@@ -372,20 +370,8 @@ async def on_button(update: Update, ctx: Ctx) -> None:
         return await show_portfolios(update, ctx, int(data[7:]))
     if data.startswith("pf:"):
         portfolio_id = data[3:]
-        api = _api(ctx)
-        portfolios = await api.portfolios()
-        if not any(str(p["id"]) == portfolio_id for p in portfolios):
-            api.clear_selection()
-            if not portfolios:
-                return await reply(update, "That portfolio no longer exists. No portfolios are available.")
-            text, kb = portfolio_picker(portfolios)
-            return await reply(
-                update,
-                "That portfolio no longer exists. Choose an available portfolio:\n\n" + text,
-                kb,
-            )
-        await api.start_engine(portfolio_id)
-        api.select_portfolio(portfolio_id)
+        await _api(ctx).start_engine(portfolio_id)
+        _api(ctx).select_portfolio(portfolio_id)
         return await reply(
             update,
             f"<b>Trading engine started</b>\nPortfolio: <code>{esc(portfolio_id)}</code>\n\n"
@@ -405,7 +391,6 @@ async def on_button(update: Update, ctx: Ctx) -> None:
 
 # Wrapped command handlers (registered in main.py)
 cmd_menu = authorized(show_menu)
-cmd_portfolio = authorized(show_portfolios)
 cmd_open = authorized(view_open)
 cmd_stats = authorized(view_stats)
 cmd_wallet = authorized(view_wallet)
