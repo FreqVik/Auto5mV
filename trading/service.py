@@ -80,7 +80,7 @@ class EngineConfig:
     portfolio_id: str
     risk_fraction: D = D("0.10")          # risk 10% of the wallet per trade
     rr: D = D("2.0")                      # fallback take-profit reward:risk
-    max_rr: D = D("3.0")                  # maximum take-profit reward:risk
+    max_rr: D = D("10.0")                  # maximum take-profit reward:risk
     partial_close_pct: D = D("50")        # close 50% at 1R
     max_leverage: D = D("20")             # reject trades whose size needs more than this
     max_open_trades: int = 3              # three trades at a time

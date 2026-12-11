@@ -20,7 +20,7 @@ class Indicators:
         self.df["ADX"] = out[f"ADX_{length}"]
         return self.df
 
-    def supertrend(self, period: int = 14, multiplier: float = 2.5) -> pd.DataFrame:
+    def supertrend(self, period: int = 7, multiplier: float = 3) -> pd.DataFrame:
         out = self._require(
             pta.supertrend(
                 self.df["high"], self.df["low"], self.df["close"],
@@ -46,7 +46,7 @@ class Indicators:
         self.df["HVI"] = self.df["volume"] / prev_high * 100
         return self.df
 
-    def volume_ma(self, period: int = 20) -> pd.DataFrame:
+    def volume_ma(self, period: int = 50) -> pd.DataFrame:
         """Simple moving average of volume (includes the current bar,
         like TradingView's volume MA)."""
         self.df["VOL_MA"] = self.df["volume"].rolling(window=period).mean()

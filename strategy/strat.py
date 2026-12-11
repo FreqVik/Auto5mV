@@ -8,7 +8,7 @@ from strategy.indicators import Indicators
 
 
 class Strat1:
-    TIMEFRAME = "1h"
+    TIMEFRAME = "5m"
     SIGNAL_CHANNEL = "auto"
 
     def __init__(self, df: pd.DataFrame, adx_min: float = 25.0):
@@ -20,7 +20,8 @@ class Strat1:
         """Long: Supertrend up, volume above MA, and HVI in range."""
         d = self.data
         d.loc[
-            (d["SUPERT_DIR"] == 1)
+	    (d["close"] > d["open"])
+            & (d["SUPERT_DIR"] == 1)
             & (d["VOL_MA"] < d["volume"])
             & (d["volume"] <= 3 * d["VOL_MA"]),
             #& (d["HVI"] > 99.9)
@@ -33,7 +34,8 @@ class Strat1:
         """Short: mirror of the long conditions."""
         d = self.data
         d.loc[
-            (d["SUPERT_DIR"] == -1)
+	    (d["close"] < d["open"])
+            & (d["SUPERT_DIR"] == -1)
             & (d["VOL_MA"] < d["volume"])
             & (d["volume"] <= 3 * d["VOL_MA"]),
             #& (d["HVI"] > 99.9)

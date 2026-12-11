@@ -30,7 +30,10 @@ class BotConfig:
         return cls(
             token=token,
             allowed_ids=frozenset(int(x) for x in _csv("TELEGRAM_ALLOWED_IDS")),
-            api_base_url=os.getenv("API_BASE_URL", cls.api_base_url).rstrip("/"),
+            api_base_url=os.getenv(
+                "API_BASE_URL",
+                f"http://127.0.0.1:{os.getenv('PORT', '5000')}",
+            ).rstrip("/"),
             redis_url=os.getenv("REDIS_URL", cls.redis_url),
             trades_channel=os.getenv("TRADES_CHANNEL", cls.trades_channel),
             muted_events=frozenset(_csv("TELEGRAM_MUTED_EVENTS")),
