@@ -78,7 +78,7 @@ class TradesOpenError(Exception):
 @dataclass(frozen=True)
 class EngineConfig:
     portfolio_id: str
-    risk_fraction: D = D("0.25")          # risk 0.25% of the wallet per trade
+    risk_fraction: D = D("0.0025")          # risk 0.25% of the wallet per trade
     rr: D = D("2.0")                      # fallback take-profit reward:risk
     max_rr: D = D("10.0")                  # maximum take-profit reward:risk
     partial_close_pct: D = D("50")        # close 50% at 1R
